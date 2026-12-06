@@ -263,7 +263,7 @@
                 actionSettings.size = ["small", "medium", "large"].includes(saved.size) ? saved.size : "medium";
                 actionSettings.opacity = Number.isFinite(Number(saved.opacity)) ? Math.max(25, Math.min(100, Number(saved.opacity))) : 85;
                 actionSettings.overlayVisible = saved.overlayVisible !== false;
-                actionSettings.positions = saved.positions && saved.positions.pad && saved.positions.actions ? saved.positions : null;
+                actionSettings.positions = saved.positions && typeof saved.positions === "object" && !Array.isArray(saved.positions) ? saved.positions : null;
             }
         } catch (_) {}
         const actionArea = actionControls.querySelector(".mana-actions");
@@ -354,40 +354,39 @@
             });
         };
         const applyControlPositions = () => {
-            const padLayer = controls;
-            const actionLayer = actionControls;
-            if (actionSettings.positions) {
-                for (const [name, layer] of [["pad", padLayer], ["actions", actionLayer], ["toolbar", toolbar]]) {
-                    const pos = actionSettings.positions[name];
-                    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
-                        layer.style.left = (Math.max(0, Math.min(1, pos.x)) * 100) + "%";
-                        layer.style.top = (Math.max(0, Math.min(1, pos.y)) * 100) + "%";
-                        layer.style.right = "auto";
-                        layer.style.bottom = "auto";
-                    } else if (name === "toolbar") {
-                        layer.style.left = "auto";
-                        layer.style.right = "18px";
-                        layer.style.top = "auto";
-                        layer.style.bottom = "calc(var(--mana-keyboard-inset,0px) + 62px + env(safe-area-inset-bottom) + 3 * var(--mana-action-size,54px) + 24px)";
-                    }
+            const positions = actionSettings.positions || {};
+            const defaults = {
+                pad: {
+                    left: "0", right: "0", top: "auto",
+                    bottom: "calc(var(--mana-keyboard-inset,0px) + 62px + env(safe-area-inset-bottom))",
+                    justifyContent: "space-between"
+                },
+                actions: {
+                    left: "auto", right: "18px", top: "auto",
+                    bottom: "calc(var(--mana-keyboard-inset,0px) + 62px + env(safe-area-inset-bottom))",
+                    justifyContent: "flex-end"
+                },
+                toolbar: {
+                    left: "auto", right: "18px", top: "auto",
+                    bottom: "calc(var(--mana-keyboard-inset,0px) + 62px + env(safe-area-inset-bottom) + 3 * var(--mana-action-size,54px) + 24px)"
                 }
-                padLayer.style.justifyContent = "flex-start";
-                actionLayer.style.justifyContent = "flex-start";
-            } else {
-                padLayer.style.left = "0";
-                padLayer.style.right = "0";
-                padLayer.style.justifyContent = "space-between";
-                actionLayer.style.left = "auto";
-                actionLayer.style.right = "18px";
-                actionLayer.style.justifyContent = "flex-end";
-                padLayer.style.top = "auto";
-                actionLayer.style.top = "auto";
-                toolbar.style.left = "auto";
-                toolbar.style.right = "18px";
-                toolbar.style.top = "auto";
-                toolbar.style.bottom = "calc(var(--mana-keyboard-inset,0px) + 62px + env(safe-area-inset-bottom) + 3 * var(--mana-action-size,54px) + 24px)";
-                padLayer.style.bottom = "calc(var(--mana-keyboard-inset,0px) + 62px + env(safe-area-inset-bottom))";
-                actionLayer.style.bottom = "calc(var(--mana-keyboard-inset,0px) + 62px + env(safe-area-inset-bottom))";
+            };
+            for (const [name, layer] of [["pad", controls], ["actions", actionControls], ["toolbar", toolbar]]) {
+                const pos = positions[name];
+                if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+                    layer.style.left = (Math.max(0, Math.min(1, pos.x)) * 100) + "%";
+                    layer.style.top = (Math.max(0, Math.min(1, pos.y)) * 100) + "%";
+                    layer.style.right = "auto";
+                    layer.style.bottom = "auto";
+                    if (name !== "toolbar") layer.style.justifyContent = "flex-start";
+                } else {
+                    const fallback = defaults[name];
+                    layer.style.left = fallback.left;
+                    layer.style.right = fallback.right;
+                    layer.style.top = fallback.top;
+                    layer.style.bottom = fallback.bottom;
+                    if (fallback.justifyContent) layer.style.justifyContent = fallback.justifyContent;
+                }
             }
         };
         const persistActions = () => {
