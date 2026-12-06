@@ -18,3 +18,7 @@ send after a successful build of its own.
 Query parameters still override the baked-in settings: `server`, `port`,
 `proxy`, `update-host`, `skip-update` and `default` map to the matching
 client options.
+
+## Mobile controls
+
+The on-screen directional pad and action buttons are movable and configurable from the overlay settings. Button positions and preferences are saved in the browser, and the overlay can be hidden or made more transparent while keeping its settings controls available.
