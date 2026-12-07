@@ -84,16 +84,24 @@ diff --git a/src/gui/widgets/textfield.cpp b/src/gui/widgets/textfield.cpp
 diff --git a/src/video.cpp b/src/video.cpp
 --- a/src/video.cpp
 +++ b/src/video.cpp
-@@ -91,6 +91,11 @@
- int VideoSettings::scale() const
+@@ -104,6 +104,11 @@
+ int VideoSettings::maxScale() const
  {
 +#ifdef __EMSCRIPTEN__
-+    // Always use 2x renderer scaling in the browser build.
-+    return 2;
++    // Keep 2x available on phone-sized browser viewports.
++    return std::max(2, std::min(width / WINDOW_MIN_WIDTH,
++                                height / WINDOW_MIN_HEIGHT));
 +#endif
-     if (userScale == 0)
-         return autoScale();
+     // Logical resolution needs to stay at least the minimum size
 
+diff --git a/src/configuration.h b/src/configuration.h
+--- a/src/configuration.h
++++ b/src/configuration.h
+@@ -1,3 +1,10 @@
+@@
+-    int scale = 0;
++    int scale = 2;
+ 
 diff --git a/src/gui/setup.cpp b/src/gui/setup.cpp
 --- a/src/gui/setup.cpp
 +++ b/src/gui/setup.cpp
