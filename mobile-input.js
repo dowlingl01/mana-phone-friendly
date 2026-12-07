@@ -101,10 +101,12 @@
           #mana-touch-controls{position:fixed;left:0;right:0;bottom:calc(var(--mana-keyboard-inset,0px) + 62px + env(safe-area-inset-bottom));z-index:2147483000;display:flex;align-items:flex-end;justify-content:space-between;padding:0 18px;box-sizing:border-box;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
           #mana-touch-controls button{appearance:none;-webkit-appearance:none;border:1px solid rgba(255,255,255,.48);background:rgba(25,29,36,.66);color:#fff;text-shadow:0 1px 3px #000;box-shadow:0 2px 8px rgba(0,0,0,.35);font:600 23px -apple-system,BlinkMacSystemFont,sans-serif;display:flex;align-items:center;justify-content:center;padding:0;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
           #mana-touch-controls button:active,#mana-touch-controls button.mana-pressed{background:rgba(95,145,210,.82);transform:scale(.96)}
-          .mana-pad{position:relative;width:164px;height:164px;border:1px solid rgba(255,255,255,.55);border-radius:16px;background:rgba(25,29,36,.78);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+          .mana-pad{position:relative;width:164px;height:164px;border:1px solid rgba(255,255,255,.55);border-radius:16px;background:rgba(25,29,36,.78);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overflow:visible;isolation:isolate}
+          .mana-pad::before{content:"";position:absolute;inset:-24px;border-radius:26px;pointer-events:auto;z-index:0}
+          .mana-pad-arrows,.mana-pad-centre{z-index:1}
           .mana-pad-arrows{position:absolute;inset:8px;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;align-items:center;justify-items:center;color:rgba(255,255,255,.9);font:600 25px -apple-system,BlinkMacSystemFont,sans-serif;pointer-events:none}
           .mana-pad-arrows .up{grid-column:2;grid-row:1}.mana-pad-arrows .left{grid-column:1;grid-row:2}.mana-pad-arrows .right{grid-column:3;grid-row:2}.mana-pad-arrows .down{grid-column:2;grid-row:3}
-          .mana-pad-centre{position:absolute;left:calc(50% - 17px);top:calc(50% - 17px);width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);pointer-events:none}
+          .mana-pad-centre{position:absolute;left:calc(50% - 21px);top:calc(50% - 21px);width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.19);border:1px solid rgba(255,255,255,.32);pointer-events:none}
           .mana-pad.mana-active{background:rgba(55,85,125,.9);border-color:rgba(255,255,255,.85)}
           #mana-action-controls{position:fixed;right:18px;bottom:calc(var(--mana-keyboard-inset,0px) + 62px + env(safe-area-inset-bottom));z-index:2147483000;display:flex;align-items:flex-end;justify-content:flex-end;pointer-events:none;user-select:none;-webkit-user-select:none}
           .mana-actions{display:grid;grid-template-columns:repeat(2,var(--mana-action-size,54px));gap:10px;pointer-events:auto;visibility:visible}
@@ -196,19 +198,43 @@
         const pad = controls.querySelector(".mana-pad");
         let padPointerId = null;
         let padKeys = new Set();
+        let padSector = null;
+        const padDirections = [
+            ["ArrowRight"], ["ArrowUp", "ArrowRight"], ["ArrowUp"],
+            ["ArrowUp", "ArrowLeft"], ["ArrowLeft"], ["ArrowDown", "ArrowLeft"],
+            ["ArrowDown"], ["ArrowDown", "ArrowRight"]
+        ];
         const stopPadEvent = event => {
             event.preventDefault();
             event.stopPropagation();
         };
         const updatePadDirection = event => {
             const rect = pad.getBoundingClientRect();
-            const x = (event.clientX - rect.left) / rect.width - 0.5;
-            const y = (event.clientY - rect.top) / rect.height - 0.5;
-            const next = new Set();
-            if (x < -0.16) next.add("ArrowLeft");
-            if (x > 0.16) next.add("ArrowRight");
-            if (y < -0.16) next.add("ArrowUp");
-            if (y > 0.16) next.add("ArrowDown");
+            // The transparent 24px border around the pad enlarges the hit area.
+            // Clamp coordinates so touches beyond the visible square still map cleanly.
+            const x = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
+            const y = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+            const magnitude = Math.hypot(x, y);
+            let next = new Set();
+            const deadZone = 0.18;
+            if (magnitude >= deadZone) {
+                const angle = (Math.atan2(-y, x) * 180 / Math.PI + 360) % 360;
+                const candidate = Math.round(angle / 45) % 8;
+                // Add a little angular hysteresis so the direction does not flicker
+                // when a thumb rests close to the boundary between two directions.
+                if (padSector === null) {
+                    padSector = candidate;
+                } else {
+                    const currentAngle = padSector * 45;
+                    const difference = Math.abs(((angle - currentAngle + 540) % 360) - 180);
+                    if (candidate !== padSector && difference > 31) padSector = candidate;
+                }
+                next = new Set(padDirections[padSector]);
+            } else {
+                // Inside the centre dead zone, release movement without changing
+                // which finger owns the gesture.
+                padSector = null;
+            }
             for (const key of padKeys) if (!next.has(key)) keyUp(key);
             for (const key of next) if (!padKeys.has(key)) keyDown(key);
             padKeys = next;
