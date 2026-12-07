@@ -11,7 +11,7 @@ name: Deploy
 
 on:
   push:
-    branches: [main, iphone-mobile-input-test]
+    branches: [main, iphone-mobile-input-test, joystick-experiment]
   pull_request:
     branches: [main]
   workflow_dispatch:
